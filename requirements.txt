@@ -1,0 +1,21 @@
+# CRM AI System Requirements
+
+## Software Dependencies
+- Node.js (v18 or higher)
+- npm (v9 or higher)
+- PostgreSQL (v14 or higher)
+- Prisma (ORM)
+
+## Backend Technologies
+- Express.js (API Framework)
+- JWT (Authentication)
+- OpenAI API (AI Intelligence)
+- Node-Cron (Automated Tasks)
+
+## Frontend Technologies
+- React (UI Library)
+- Vite (Build Tool)
+- Tailwind CSS (Styling)
+- Lucide React (Icons)
+- Framer Motion (Animations)
+- Chart.js (Data Visualization)

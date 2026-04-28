@@ -1,0 +1,506 @@
+// CRM System Database Schema
+// PostgreSQL with Prisma ORM
+// Designed for scalability and normalization
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== ENUMS ====================
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  SALES_REP
+  SUPPORT_STAFF
+  VIEWER
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  PROPOSAL_SENT
+  NEGOTIATION
+  LOST
+  CONVERTED
+}
+
+enum LeadSource {
+  WEBSITE
+  REFERRAL
+  COLD_CALL
+  EMAIL_CAMPAIGN
+  TRADE_SHOW
+  SOCIAL_MEDIA
+  PARTNER
+  OTHER
+}
+
+enum DealStage {
+  PROSPECTING
+  QUALIFICATION
+  PROPOSAL
+  NEGOTIATION
+  CLOSING
+  CLOSED_WON
+  CLOSED_LOST
+}
+
+enum ActivityType {
+  CALL
+  EMAIL
+  MEETING
+  TASK
+  NOTE
+  DEMO
+}
+
+enum ActivityStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  PENDING
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_CLIENT
+  RESOLVED
+  CLOSED
+  REOPENED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum CommunicationType {
+  EMAIL
+  PHONE_CALL
+  SMS
+  WHATSAPP
+  LINKEDIN
+  TWITTER
+  FACEBOOK
+  NOTE
+}
+
+enum NotificationType {
+  DEAL_UPDATE
+  TASK_REMINDER
+  TICKET_ASSIGNMENT
+  MESSAGE_RECEIVED
+  TASK_ASSIGNED
+  MEETING_REMINDER
+  SYSTEM_ALERT
+}
+
+// ==================== USERS & ROLES ====================
+
+model Role {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  description String?
+  permissions String[]  @default([])
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  users       User[]
+
+  @@map("roles")
+}
+
+model User {
+  id            Int       @id @default(autoincrement())
+  firstName     String
+  lastName      String
+  email         String    @unique
+  password      String?
+  phone         String?
+  avatar        String?
+  roleId        Int
+  role          Role      @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  isActive      Boolean   @default(true)
+  lastLogin     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Relationships
+  clients           Client[]
+  leads             Lead[]
+  deals             Deal[]
+  activities        Activity[]
+  tasks             Task[]
+  tickets           Ticket[]
+  ticketMessages    TicketMessage[]
+  communications    Communication[]
+  notifications     Notification[]
+  customers         Customer[]
+
+  @@index([roleId])
+  @@map("users")
+}
+
+// ==================== CLIENTS & CONTACTS ====================
+
+model Client {
+  id            Int       @id @default(autoincrement())
+  companyName   String
+  industry      String?
+  websiteUrl    String?
+  phone         String?
+  email         String?
+  address       String?
+  city          String?
+  state         String?
+  zipCode       String?
+  country       String?
+  userId        Int
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  description   String?
+  tags          String[]  @default([])
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Relationships
+  contacts      Contact[]
+  leads         Lead[]
+  deals         Deal[]
+  activities    Activity[]
+  tickets       Ticket[]
+  tasks         Task[]
+  communications Communication[]
+
+  @@index([userId])
+  @@index([industry])
+  @@map("clients")
+}
+
+model Contact {
+  id            Int       @id @default(autoincrement())
+  clientId      Int
+  client        Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  firstName     String
+  lastName      String
+  title         String?
+  email         String
+  phone         String?
+  mobilePhone   String?
+  department    String?
+  isPrimary     Boolean   @default(false)
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Relationships
+  activities    Activity[]
+  communications Communication[]
+
+  @@unique([clientId, email])
+  @@index([clientId])
+  @@map("contacts")
+}
+
+// ==================== LEADS ====================
+
+model Lead {
+  id            Int       @id @default(autoincrement())
+  clientId      Int?
+  client        Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  firstName     String
+  lastName      String
+  email         String
+  phone         String?
+  company       String?
+  jobTitle      String?
+  status        LeadStatus @default(NEW)
+  source        LeadSource @default(OTHER)
+  userId        Int
+  user          User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  budget        Float?
+  score         Float?     @default(0)
+  priority      TicketPriority @default(MEDIUM)
+  expectedCloseDate DateTime?
+  notes         String?
+  tags          String[]  @default([])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Relationships
+  deals         Deal[]
+  activities    Activity[]
+  tasks         Task[]
+
+  @@index([userId])
+  @@index([clientId])
+  @@index([status])
+  @@index([source])
+  @@map("leads")
+}
+
+// ==================== DEALS ====================
+
+model Deal {
+  id              Int       @id @default(autoincrement())
+  name            String
+  description     String?
+  clientId        Int
+  client          Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  leadId          Int?
+  lead            Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  userId          Int
+  user            User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  amount          Float
+  currency        String    @default("USD")
+  stage           DealStage @default(PROSPECTING)
+  probability     Int       @default(0) // 0-100 percentage
+  expectedCloseDate DateTime?
+  actualCloseDate DateTime?
+  isWon           Boolean   @default(false)
+  notes           String?
+  tags            String[]  @default([])
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  // Relationships
+  activities      Activity[]
+  tasks           Task[]
+
+  @@index([userId])
+  @@index([clientId])
+  @@index([leadId])
+  @@index([stage])
+  @@index([isWon])
+  @@map("deals")
+}
+
+// ==================== ACTIVITIES ====================
+
+model Activity {
+  id              Int       @id @default(autoincrement())
+  type            ActivityType
+  title           String
+  description     String?
+  clientId        Int?
+  client          Client?    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  leadId          Int?
+  lead            Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  dealId          Int?
+  deal            Deal?     @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  contactId       Int?
+  contact         Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  userId          Int
+  user            User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  status          ActivityStatus @default(PENDING)
+  scheduledDate   DateTime?
+  completedDate   DateTime?
+  duration        Int?      // in minutes
+  notes           String?
+  attachments     String[]  @default([])
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  @@index([clientId])
+  @@index([leadId])
+  @@index([dealId])
+  @@index([userId])
+  @@index([type])
+  @@index([status])
+  @@map("activities")
+}
+
+// ==================== TICKETS & SUPPORT ====================
+
+model Ticket {
+  id              Int       @id @default(autoincrement())
+  ticketNumber    String    @unique
+  clientId        Int
+  client          Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  subject         String
+  description     String
+  status          TicketStatus @default(OPEN)
+  priority        TicketPriority @default(MEDIUM)
+  userId          Int
+  user            User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  category        String?
+  tags            String[]  @default([])
+  attachments     String[]  @default([])
+  dueDate         DateTime?
+  resolvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  // Relationships
+  messages        TicketMessage[]
+
+  @@index([clientId])
+  @@index([userId])
+  @@index([status])
+  @@index([priority])
+  @@index([ticketNumber])
+  @@map("tickets")
+}
+
+model TicketMessage {
+  id              Int       @id @default(autoincrement())
+  ticketId        Int
+  ticket          Ticket    @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  userId          Int
+  user            User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  message         String
+  attachments     String[]  @default([])
+  isInternal      Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  @@index([ticketId])
+  @@index([userId])
+  @@map("ticket_messages")
+}
+
+// ==================== TASKS ====================
+
+model Task {
+  id              Int       @id @default(autoincrement())
+  title           String
+  description     String?
+  clientId        Int?
+  client          Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  leadId          Int?
+  lead            Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  dealId          Int?
+  deal            Deal?     @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  ticketId        Int?
+  userId          Int
+  user            User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  status          TaskStatus @default(TODO)
+  priority        TaskPriority @default(MEDIUM)
+  dueDate         DateTime?
+  completedAt     DateTime?
+  notes           String?
+  tags            String[]  @default([])
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  @@index([userId])
+  @@index([status])
+  @@index([priority])
+  @@index([dueDate])
+  @@map("tasks")
+}
+
+// ==================== COMMUNICATIONS ====================
+
+model Communication {
+  id              Int       @id @default(autoincrement())
+  type            CommunicationType
+  subject         String?
+  content         String
+  clientId        Int
+  client          Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  contactId       Int?
+  contact         Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  userId          Int
+  user            User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  recipient       String    // email, phone, or username
+  status          String    @default("sent") // sent, delivered, read, failed
+  duration        Int?      // for calls, in seconds
+  direction       String    @default("outbound") // outbound, inbound
+  attachments     String[]  @default([])
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  @@index([clientId])
+  @@index([userId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("communications")
+}
+
+// ==================== NOTIFICATIONS ====================
+
+model Notification {
+  id              Int       @id @default(autoincrement())
+  userId          Int
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type            NotificationType
+  title           String
+  message         String
+  relatedEntityId Int?
+  relatedEntityType String?
+  isRead          Boolean   @default(false)
+  readAt          DateTime?
+  actionUrl       String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  @@index([userId])
+  @@index([isRead])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+// ==================== CUSTOMERS ====================
+
+model Customer {
+  id        Int       @id @default(autoincrement())
+  name      String
+  email     String    @unique
+  phone     String?
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  
+  @@index([email])
+  @@index([userId])
+  @@map("customers")
+}
+
+// ==================== AUDIT LOG ====================
+
+model AuditLog {
+  id              Int       @id @default(autoincrement())
+  userId          Int?
+  action          String    // CREATE, UPDATE, DELETE
+  entityType      String    // Table name
+  entityId        Int?
+  oldValues       String?   // JSON
+  newValues       String?   // JSON
+  description     String?
+  ipAddress       String?
+  userAgent       String?
+  createdAt       DateTime  @default(now())
+  
+  @@index([userId])
+  @@index([entityType])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
